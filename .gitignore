@@ -1,0 +1,67 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build & Preview Outputs
+dist/
+dist-ssr/
+build/
+*.local
+
+# Environment Variables & Secrets (never commit!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+secrets/
+credentials.json
+
+# Logs & Debug Reports
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Caches & Coverage
+.cache/
+.vite/
+.eslintcache
+.parcel-cache/
+.turbo/
+coverage/
+*.tsbuildinfo
+
+# Deployment & Platform Folders
+.vercel/
+.netlify/
+.firebase/
+
+# Editor / IDE Files
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# OS & Temp Files
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.tmp
+*.bak
+*.temp
