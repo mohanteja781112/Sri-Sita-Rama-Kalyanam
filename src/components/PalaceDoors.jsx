@@ -116,7 +116,7 @@ function BrassDiya({ className = '' }) {
       {/* Flame */}
       <div className="diya-flame relative w-3.5 h-6 sm:w-4 sm:h-7 rounded-full mb-[-2px]" />
       {/* Brass lamp base */}
-      <svg viewBox="0 0 80 34" className="w-12 h-6 sm:w-16 sm:h-8 drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)]">
+      <svg viewBox="0 0 80 34" className="w-12 h-6 sm:w-16 sm:h-8">
         <path
           d="M6 12C14 26 26 30 40 30C54 30 66 26 74 12C60 15 20 15 6 12Z"
           fill="url(#brassGrad)"
@@ -148,11 +148,16 @@ function MarigoldToranam() {
         const drop = i % 2 === 0 ? 'h-9 sm:h-11' : 'h-6 sm:h-8';
         return (
           <div key={i} className="flex flex-col items-center">
-            {/* Mango leaf */}
-            <div
-              className="w-4 sm:w-5 h-5 sm:h-6 bg-gradient-to-b from-[#2f5d32] to-[#1d3e20] rounded-b-full shadow-sm border-b border-[#5b8c4e]/40"
-              style={{ clipPath: 'polygon(50% 100%, 0% 0%, 100% 0%)' }}
-            />
+            {/* Mango leaf (inline SVG avoids 13 CSS clip-path layers on mobile) */}
+            <svg viewBox="0 0 20 24" className="w-4 sm:w-5 h-5 sm:h-6 shrink-0" aria-hidden="true">
+              <path
+                d="M1 0H19C18 11 14 19 10 23C6 19 2 11 1 0Z"
+                fill="#265029"
+                stroke="#5b8c4e"
+                strokeWidth="0.7"
+                strokeOpacity="0.45"
+              />
+            </svg>
             {/* Hanging marigold + jasmine garland */}
             <div className={`w-px ${drop} bg-[#d4af37]/60 relative flex flex-col items-center justify-end`}>
               <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-gradient-to-br from-[#ffd466] to-[#d97a1e] shadow-md -mb-0.5" />
@@ -263,10 +268,10 @@ export default function PalaceDoors({
         }}
       />
 
-      {/* Soft circular radiating sanctuary glow (no rectangular edges) */}
+      {/* Soft circular radiating sanctuary glow (paused while doors are shut to save mobile GPU) */}
       <div
         className={`sanctuary-rays z-0 transition-opacity duration-[1200ms] ${
-          opening ? 'opacity-75' : 'opacity-15'
+          opening || closing ? 'is-active opacity-75' : 'opacity-0'
         }`}
         aria-hidden="true"
       />
@@ -316,15 +321,15 @@ export default function PalaceDoors({
             <div className="flex items-center justify-center gap-4 sm:gap-7">
               <OmEmblem
                 color="#F2D480"
-                className="w-11 h-11 sm:w-14 sm:h-14 drop-shadow-[0_3px_10px_rgba(240,215,140,0.22)]"
+                className="w-11 h-11 sm:w-14 sm:h-14"
               />
               <VinayakaEmblem
                 variant="gold"
-                className="w-16 h-20 sm:w-20 sm:h-24 drop-shadow-[0_4px_14px_rgba(240,215,140,0.28)]"
+                className="w-16 h-20 sm:w-20 sm:h-24"
               />
               <SwastikEmblem
                 color="#F2D480"
-                className="w-11 h-11 sm:w-14 sm:h-14 drop-shadow-[0_3px_10px_rgba(240,215,140,0.22)]"
+                className="w-11 h-11 sm:w-14 sm:h-14"
               />
             </div>
 

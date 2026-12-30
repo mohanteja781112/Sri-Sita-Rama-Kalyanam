@@ -8,7 +8,7 @@ function createPetalGeometry(length = 1.15, width = 0.48, curl = 0.45) {
   shape.bezierCurveTo(width, length * 0.28, width * 0.85, length * 0.78, 0, length);
   shape.bezierCurveTo(-width * 0.85, length * 0.78, -width, length * 0.28, 0, 0);
 
-  const geo = new THREE.ShapeGeometry(shape, 10);
+  const geo = new THREE.ShapeGeometry(shape, 6);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i += 1) {
     const x = pos.getX(i);
@@ -52,10 +52,15 @@ function hasWebGL() {
   }
 }
 
-export default function LotusDiya3D({ pulseKey = 0 }) {
+export default function LotusDiya3D({ pulseKey = 0, onReady }) {
   const containerRef = useRef(null);
   const pulseBoostRef = useRef(0);
+  const onReadyRef = useRef(onReady);
   const [supported, setSupported] = useState(true);
+
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
 
   useEffect(() => {
     if (pulseKey > 0) {
@@ -69,6 +74,7 @@ export default function LotusDiya3D({ pulseKey = 0 }) {
 
     if (!hasWebGL()) {
       setSupported(false);
+      onReadyRef.current?.();
       return;
     }
 
@@ -85,10 +91,11 @@ export default function LotusDiya3D({ pulseKey = 0 }) {
       });
     } catch {
       setSupported(false);
+      onReadyRef.current?.();
       return;
     }
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -101,19 +108,19 @@ export default function LotusDiya3D({ pulseKey = 0 }) {
     camera.position.set(0, 2.75, 6.4);
     camera.lookAt(0, 0.25, 0);
 
-    // Lighting — warm temple illumination
-    const ambient = new THREE.AmbientLight(0xffe9c4, 0.9);
+    // Lighting — warm temple illumination (tuned for fast-compiling Phong shaders)
+    const ambient = new THREE.AmbientLight(0xffe9c4, 0.85);
     scene.add(ambient);
 
-    const keyLight = new THREE.DirectionalLight(0xfff1cc, 1.4);
+    const keyLight = new THREE.DirectionalLight(0xfff1cc, 1.35);
     keyLight.position.set(3.2, 5.5, 4);
     scene.add(keyLight);
 
-    const rimLight = new THREE.DirectionalLight(0xd4af37, 0.85);
+    const rimLight = new THREE.DirectionalLight(0xd4af37, 0.9);
     rimLight.position.set(-4, 2.5, -3);
     scene.add(rimLight);
 
-    const flameLight = new THREE.PointLight(0xffa93a, 3.2, 7.5, 1.5);
+    const flameLight = new THREE.PointLight(0xffa93a, 2.8, 7.5, 1.5);
     flameLight.position.set(0, 1.15, 0);
     scene.add(flameLight);
 
@@ -128,47 +135,51 @@ export default function LotusDiya3D({ pulseKey = 0 }) {
       return item;
     };
 
-    // Brass pedestal saucer
+    // Brass pedestal saucer (MeshPhongMaterial compiles ~5x faster than PBR on mobile GPUs)
     const brassMat = track(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhongMaterial({
         color: 0xd4af37,
-        metalness: 0.78,
-        roughness: 0.28,
+        specular: 0xfff0b8,
+        shininess: 85,
+        emissive: 0x2a1b04,
+        emissiveIntensity: 0.25,
       })
     );
     const deepBrassMat = track(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhongMaterial({
         color: 0x8d6319,
-        metalness: 0.72,
-        roughness: 0.36,
+        specular: 0xf2d480,
+        shininess: 55,
+        emissive: 0x1e1202,
+        emissiveIntensity: 0.22,
       })
     );
 
-    const baseGeo = track(new THREE.CylinderGeometry(1.55, 1.18, 0.24, 36));
+    const baseGeo = track(new THREE.CylinderGeometry(1.55, 1.18, 0.24, 28));
     const base = new THREE.Mesh(baseGeo, deepBrassMat);
     base.position.y = -0.12;
     root.add(base);
 
-    const rimGeo = track(new THREE.TorusGeometry(1.52, 0.055, 12, 48));
+    const rimGeo = track(new THREE.TorusGeometry(1.52, 0.055, 10, 36));
     const rim = new THREE.Mesh(rimGeo, brassMat);
     rim.rotation.x = Math.PI / 2;
     rim.position.y = 0.01;
     root.add(rim);
 
     // Inner oil bowl
-    const bowlGeo = track(new THREE.CylinderGeometry(0.58, 0.36, 0.3, 28));
+    const bowlGeo = track(new THREE.CylinderGeometry(0.58, 0.36, 0.3, 22));
     const bowl = new THREE.Mesh(bowlGeo, brassMat);
     bowl.position.y = 0.16;
     root.add(bowl);
 
-    const oilGeo = track(new THREE.CylinderGeometry(0.5, 0.5, 0.02, 24));
+    const oilGeo = track(new THREE.CylinderGeometry(0.5, 0.5, 0.02, 20));
     const oilMat = track(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhongMaterial({
         color: 0xc26e12,
         emissive: 0x5c2604,
-        emissiveIntensity: 0.45,
-        metalness: 0.2,
-        roughness: 0.15,
+        emissiveIntensity: 0.5,
+        specular: 0xffd27a,
+        shininess: 95,
       })
     );
     const oil = new THREE.Mesh(oilGeo, oilMat);
@@ -177,32 +188,32 @@ export default function LotusDiya3D({ pulseKey = 0 }) {
 
     // 3 concentric procedural Lotus Petal rings
     const outerMat = track(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhongMaterial({
         color: 0xa63c50,
         emissive: 0x2d070e,
-        emissiveIntensity: 0.2,
-        roughness: 0.48,
-        metalness: 0.12,
+        emissiveIntensity: 0.24,
+        specular: 0xf4a8b6,
+        shininess: 22,
         side: THREE.DoubleSide,
       })
     );
     const midMat = track(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhongMaterial({
         color: 0xd07080,
         emissive: 0x3b0f18,
-        emissiveIntensity: 0.18,
-        roughness: 0.42,
-        metalness: 0.18,
+        emissiveIntensity: 0.22,
+        specular: 0xffc8d1,
+        shininess: 28,
         side: THREE.DoubleSide,
       })
     );
     const innerMat = track(
-      new THREE.MeshStandardMaterial({
+      new THREE.MeshPhongMaterial({
         color: 0xe6be56,
         emissive: 0x593a06,
-        emissiveIntensity: 0.26,
-        roughness: 0.26,
-        metalness: 0.72,
+        emissiveIntensity: 0.3,
+        specular: 0xfff3c4,
+        shininess: 72,
         side: THREE.DoubleSide,
       })
     );
@@ -241,7 +252,7 @@ export default function LotusDiya3D({ pulseKey = 0 }) {
       new THREE.Vector2(0.03, 0.68),
       new THREE.Vector2(0.0, 0.78),
     ];
-    const flameGeo = track(new THREE.LatheGeometry(flamePoints, 20));
+    const flameGeo = track(new THREE.LatheGeometry(flamePoints, 16));
     const flameMat = track(
       new THREE.MeshBasicMaterial({
         color: 0xffa62b,
@@ -253,7 +264,7 @@ export default function LotusDiya3D({ pulseKey = 0 }) {
     flameOuter.position.y = 0.34;
     root.add(flameOuter);
 
-    const coreGeo = track(new THREE.LatheGeometry(flamePoints, 16));
+    const coreGeo = track(new THREE.LatheGeometry(flamePoints, 12));
     const coreMat = track(
       new THREE.MeshBasicMaterial({
         color: 0xfff6cf,
@@ -358,17 +369,26 @@ export default function LotusDiya3D({ pulseKey = 0 }) {
     });
     resizeObserver.observe(container);
 
+    // Paint one warm-up frame on the next animation frame so mounting never stalls the current paint
+    root.rotation.x = currentPitch;
+    const warmFrame = window.requestAnimationFrame(() => {
+      renderer.render(scene, camera);
+      onReadyRef.current?.();
+    });
+
     // Pause animation loop when scrolled off-screen to save battery & GPU
-    let inView = true;
+    let inView = false;
     let intersectionObserver;
     if ('IntersectionObserver' in window) {
       intersectionObserver = new IntersectionObserver(
         (entries) => {
           inView = Boolean(entries[0]?.isIntersecting);
         },
-        { threshold: 0.05 }
+        { threshold: 0.01 }
       );
       intersectionObserver.observe(container);
+    } else {
+      inView = true;
     }
 
     const clock = new THREE.Clock();
@@ -446,6 +466,7 @@ export default function LotusDiya3D({ pulseKey = 0 }) {
     animate();
 
     return () => {
+      window.cancelAnimationFrame(warmFrame);
       window.cancelAnimationFrame(frameId);
       resizeObserver.disconnect();
       intersectionObserver?.disconnect();

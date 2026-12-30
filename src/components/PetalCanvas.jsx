@@ -241,7 +241,8 @@ export default function PetalCanvas({ burstKey = 0, ambientCount = 22, className
     let frameId = 0;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const maxDpr = window.innerWidth < 640 ? 1.5 : 2;
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       width = canvas.clientWidth || window.innerWidth;
       height = canvas.clientHeight || window.innerHeight;
       canvas.width = Math.floor(width * dpr);
@@ -249,7 +250,8 @@ export default function PetalCanvas({ burstKey = 0, ambientCount = 22, className
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       if (particlesRef.current.length === 0) {
-        particlesRef.current = Array.from({ length: ambientCount }, () =>
+        const targetCount = width < 640 ? Math.min(ambientCount, 14) : ambientCount;
+        particlesRef.current = Array.from({ length: targetCount }, () =>
           createParticle(width, height, false)
         );
       }

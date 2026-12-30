@@ -93,6 +93,7 @@ export default function App() {
 
       {/* Unified 3D Lotus, Pushpa Vrishti & Closing Blessing Footer */}
       <ClosingFooter
+        doorsOpen={doorsOpen}
         onReplayDoors={handleReplayDoors}
         onShowerFlowers={() => setExtraBurstKey((prev) => prev + 1)}
       />

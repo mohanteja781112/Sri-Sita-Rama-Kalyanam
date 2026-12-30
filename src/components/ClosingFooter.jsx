@@ -3,38 +3,73 @@ import { weddingConfig } from '../data/weddingConfig.js';
 import { OrnamentalDivider } from './Ornaments.jsx';
 import LotusDiyaFallback from './LotusDiyaFallback.jsx';
 
-// Lazy-load Three.js 3D centerpiece into its own async chunk
-// so initial homepage load stays ultra-fast!
-const LazyLotusDiya3D = lazy(() => import('./LotusDiya3D.jsx'));
+// Shared lazy loader so we can prefetch the JS chunk silently after doors open
+// (zero GPU/WebGL work during prefetch) and mount WebGL cleanly before the footer enters view.
+const loadLotusDiyaModule = () => import('./LotusDiya3D.jsx');
+const LazyLotusDiya3D = lazy(loadLotusDiyaModule);
 
-export default function ClosingFooter({ onReplayDoors, onShowerFlowers }) {
+export default function ClosingFooter({ doorsOpen = false, onReplayDoors, onShowerFlowers }) {
   const footerRef = useRef(null);
   const { meta, closing, couple, muhurtham } = weddingConfig;
 
   const [load3D, setLoad3D] = useState(false);
+  const [is3DReady, setIs3DReady] = useState(false);
   const [pulseKey, setPulseKey] = useState(0);
   const [shareFeedback, setShareFeedback] = useState('');
 
-  // Load the 3D lotus chunk only when the guest scrolls near the footer
+  // Stage 1: Network-only prefetch of the Three.js JS bundle after doors open (0ms GPU freeze).
+  // Stage 2: Delay WebGL initialization until EITHER the user starts scrolling past 120px
+  // OR 2.2s after opening/refreshing (long after the Hero reveal & door swing finish),
+  // so neither Open Invitation nor Refresh ever hits a 0.3–0.5s main-thread freeze.
   useEffect(() => {
-    if (!('IntersectionObserver' in window)) {
+    if (!doorsOpen) return;
+
+    let cancelled = false;
+    let started = false;
+
+    const triggerMount = () => {
+      if (cancelled || started) return;
+      started = true;
+      window.removeEventListener('scroll', onScroll);
       setLoad3D(true);
-      return;
+    };
+
+    const onScroll = () => {
+      if (window.scrollY > 120) {
+        triggerMount();
+      }
+    };
+
+    // Quietly fetch & cache the JS module right after opening (network-only, no WebGL yet)
+    const prefetchTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        loadLotusDiyaModule().catch(() => {});
+      }
+    }, 150);
+
+    // Mount WebGL as soon as the guest scrolls downward (still ~3-4 screens above the footer)
+    window.addEventListener('scroll', onScroll, { passive: true });
+    if (window.scrollY > 120) {
+      triggerMount();
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setLoad3D(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '260px' }
-    );
+    // Or gently warm up after the Hero reveal/refresh has completely settled
+    const settleTimer = window.setTimeout(() => {
+      if (cancelled || started) return;
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(triggerMount, { timeout: 1000 });
+      } else {
+        triggerMount();
+      }
+    }, 2200);
 
-    if (footerRef.current) observer.observe(footerRef.current);
-    return () => observer.disconnect();
-  }, []);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(prefetchTimer);
+      window.clearTimeout(settleTimer);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, [doorsOpen]);
 
   const handleFlowerShower = () => {
     setPulseKey((prev) => prev + 1);
@@ -111,12 +146,26 @@ export default function ClosingFooter({ onReplayDoors, onShowerFlowers }) {
               aria-hidden="true"
             />
 
-            {load3D ? (
-              <Suspense fallback={<LotusDiyaFallback message="Awakening 3D lotus..." />}>
-                <LazyLotusDiya3D pulseKey={pulseKey} />
-              </Suspense>
-            ) : (
+            {/* Fallback stays cleanly beneath and crossfades out once frame 1 of 3D is painted */}
+            <div
+              className={`absolute inset-0 transition-opacity duration-300 pointer-events-none ${
+                is3DReady ? 'opacity-0' : 'opacity-100'
+              }`}
+              aria-hidden={is3DReady}
+            >
               <LotusDiyaFallback />
+            </div>
+
+            {load3D && (
+              <div
+                className={`relative w-full h-full transition-opacity duration-300 ${
+                  is3DReady ? 'opacity-100' : 'opacity-0'
+                }`}
+              >
+                <Suspense fallback={null}>
+                  <LazyLotusDiya3D pulseKey={pulseKey} onReady={() => setIs3DReady(true)} />
+                </Suspense>
+              </div>
             )}
           </div>
 
