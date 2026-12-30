@@ -17,58 +17,40 @@ export default function ClosingFooter({ doorsOpen = false, onReplayDoors, onShow
   const [pulseKey, setPulseKey] = useState(0);
   const [shareFeedback, setShareFeedback] = useState('');
 
-  // Stage 1: Network-only prefetch of the Three.js JS bundle after doors open (0ms GPU freeze).
-  // Stage 2: Delay WebGL initialization until EITHER the user starts scrolling past 120px
-  // OR 2.2s after opening/refreshing (long after the Hero reveal & door swing finish),
-  // so neither Open Invitation nor Refresh ever hits a 0.3–0.5s main-thread freeze.
+  // Option 2:
+  // 1) Silently prefetch the Three.js JS module after doors open (network-only, 0ms freeze).
+  // 2) Initialize WebGL ONLY when scrolling near the footer (zero lag on Open Invitation / Refresh!).
+  // 3) Display an exact-match transparent 3D WebP poster underneath so there is zero flat-2D flash.
   useEffect(() => {
     if (!doorsOpen) return;
 
-    let cancelled = false;
-    let started = false;
-
-    const triggerMount = () => {
-      if (cancelled || started) return;
-      started = true;
-      window.removeEventListener('scroll', onScroll);
-      setLoad3D(true);
-    };
-
-    const onScroll = () => {
-      if (window.scrollY > 120) {
-        triggerMount();
-      }
-    };
-
-    // Quietly fetch & cache the JS module right after opening (network-only, no WebGL yet)
     const prefetchTimer = window.setTimeout(() => {
-      if (!cancelled) {
-        loadLotusDiyaModule().catch(() => {});
-      }
-    }, 150);
+      loadLotusDiyaModule().catch(() => {});
+    }, 350);
 
-    // Mount WebGL as soon as the guest scrolls downward (still ~3-4 screens above the footer)
-    window.addEventListener('scroll', onScroll, { passive: true });
-    if (window.scrollY > 120) {
-      triggerMount();
+    return () => window.clearTimeout(prefetchTimer);
+  }, [doorsOpen]);
+
+  useEffect(() => {
+    if (!doorsOpen) return;
+
+    if (!('IntersectionObserver' in window)) {
+      setLoad3D(true);
+      return;
     }
 
-    // Or gently warm up after the Hero reveal/refresh has completely settled
-    const settleTimer = window.setTimeout(() => {
-      if (cancelled || started) return;
-      if ('requestIdleCallback' in window) {
-        window.requestIdleCallback(triggerMount, { timeout: 1000 });
-      } else {
-        triggerMount();
-      }
-    }, 2200);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setLoad3D(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '260px 0px' }
+    );
 
-    return () => {
-      cancelled = true;
-      window.clearTimeout(prefetchTimer);
-      window.clearTimeout(settleTimer);
-      window.removeEventListener('scroll', onScroll);
-    };
+    if (footerRef.current) observer.observe(footerRef.current);
+    return () => observer.disconnect();
   }, [doorsOpen]);
 
   const handleFlowerShower = () => {
